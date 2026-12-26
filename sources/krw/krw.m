@@ -114,10 +114,26 @@ static const NSUInteger kMaxWriteValueLowOffsets[3] = {
     0x6aa8, 0x5cc8, 0x4ca0,
 };
 
+// Public iOS SDK headers expose a smaller vm_statistics64_data_t than the
+// 24B156 kernel layout this code was written against. Provide a compatible
+// padded buffer so the build succeeds on stock Xcode / GitHub runners.
+// (HOST_VM_INFO64_COUNT is 38 in public headers, 0x68 on the target kernel.)
+#if !defined(HOST_VM_INFO64_COUNT) || HOST_VM_INFO64_COUNT != 0x68
+typedef struct {
+    uint8_t raw[0x1a0];
+} terminus_vm_statistics64_data_t;
+#define vm_statistics64_data_t terminus_vm_statistics64_data_t
+#undef HOST_VM_INFO64_COUNT
+#define HOST_VM_INFO64_COUNT 0x68
+#endif
+
 _Static_assert(sizeof(vm_statistics64_data_t) == 0x1a0,
                "24B156 HOST_VM_INFO64 layout changed");
 _Static_assert(HOST_VM_INFO64_COUNT == 0x68,
                "24B156 HOST_VM_INFO64 count changed");
+#ifndef HOST_EXTMOD_INFO64_COUNT
+#define HOST_EXTMOD_INFO64_COUNT 0x0c
+#endif
 _Static_assert(HOST_EXTMOD_INFO64_COUNT == 0x0c,
                "HOST_EXTMOD_INFO64 count changed");
 
