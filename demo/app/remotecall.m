@@ -1,23 +1,4 @@
 
-static void RCLog(NSString *line) {
-    NSLog(@"%@", line);
-    NSString *path = [NSHomeDirectory()
-        stringByAppendingPathComponent:@"Documents/Demo.log"];
-    NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
-    if (!h) {
-        [[NSFileManager defaultManager] createFileAtPath:path
-                                                contents:nil attributes:nil];
-        h = [NSFileHandle fileHandleForWritingAtPath:path];
-    }
-    if (h) {
-        [h seekToEndOfFile];
-        NSString *out = [line stringByAppendingString:@"\n"];
-        [h writeData:[out dataUsingEncoding:NSUTF8StringEncoding]];
-        [h synchronizeFile];
-        [h closeFile];
-    }
-}
-
 //
 //  remotecall.m
 //  frankiesl0p
@@ -40,6 +21,27 @@ static void RCLog(NSString *line) {
 #import <stdlib.h>
 #import <sys/sysctl.h>
 #import <sys/time.h>
+
+static void RCLog(NSString *line) {
+    NSLog(@"%@", line);
+    NSString *path = [NSHomeDirectory()
+        stringByAppendingPathComponent:@"Documents/Demo.log"];
+    NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
+    if (!h) {
+        [[NSFileManager defaultManager] createFileAtPath:path
+                                                contents:nil attributes:nil];
+        h = [NSFileHandle fileHandleForWritingAtPath:path];
+    }
+    if (h) {
+        [h seekToEndOfFile];
+        NSString *out = [line stringByAppendingString:@"\n"];
+        [h writeData:[out dataUsingEncoding:NSUTF8StringEncoding]];
+        [h synchronizeFile];
+        [h closeFile];
+    }
+}
+
+
 
 #ifndef MPO_PROVISIONAL_ID_PROT_OPTOUT
 #define MPO_PROVISIONAL_ID_PROT_OPTOUT 0x8000
