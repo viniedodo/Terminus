@@ -3132,6 +3132,13 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         [self emit:@"EXACT_WRITE CONTROL_SETTLE h18_pre_carrier_ms=1200"];
     }
 
+    // A15 (subtype 5) ANE panics when loading the shared exact-write
+    // template. Fail cleanly instead of taking down the kernel.
+    if (_profile->hwxCPUSubtype == 5) {
+        _exactScratchReady = NO;
+        return [self fail:@"write64_exact is not yet safe on A15 subtype 5"
+                         code:29 error:error];
+    }
     if (_exactWriteTemplate.length != 81920 ||
         Read64(_exactWriteTemplate, 0xd8) != 0x33c0 ||
         Read32(_exactWriteTemplate, 0xec) != 406 ||
