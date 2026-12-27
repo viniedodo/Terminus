@@ -73,10 +73,13 @@ static NSData *KRWH12CloneMLIR(void) {
                                           range:NSMakeRange(0,
                                               retargeted.length)];
         if (decoded.length == 1917 && range.location != NSNotFound) {
-            const char replacement[] = "h12g";
+            // A15 (subtype 5) keeps h14g; A13 targets get h12g.
+            NSString *machine = KRWSysctlString("hw.machine");
+            const char *token = [machine isEqualToString:@"iPhone14,5"] ?
+                "h14g" : "h12g";
             [retargeted replaceBytesInRange:range
-                                  withBytes:replacement
-                                     length:sizeof(replacement) - 1];
+                                  withBytes:token
+                                     length:strlen(token)];
             if (KRWNeedsLegacyMPSDialectVersion() &&
                 retargeted.length > 0x1b) {
                 uint8_t *bytes = retargeted.mutableBytes;
@@ -106,18 +109,25 @@ static NSString *KRWSysctlString(const char *name) {
     return [NSString stringWithUTF8String:bytes];
 }
 
-static BOOL KRWNeedsH12CloneTransport(void) {
+static BOOL KRWNeedsCloneTransport(void) {
     NSString *machine = KRWSysctlString("hw.machine");
     NSString *build = KRWSysctlString("kern.osversion");
-    // A13 H12 targets need the compiler-clone route: the direct precompiled
-    // loader rejects their carrier at program create.
+    // Direct precompiled loader rejects the carrier at program create
+    // (error 59) on these targets; they need the compiler-clone route.
     return ([machine isEqualToString:@"iPhone12,1"] &&
             [build isEqualToString:@"24B156"]) ||
         ([machine isEqualToString:@"iPhone12,3"] &&
          [build isEqualToString:@"24B156"]) ||
         ([machine isEqualToString:@"iPhone12,8"] &&
          ([build isEqualToString:@"24A446"] ||
-          [build isEqualToString:@"24B156"]));
+          [build isEqualToString:@"24B156"])) ||
+        ([machine isEqualToString:@"iPhone14,5"] &&
+         [build isEqualToString:@"24B156"]);
+}
+
+static BOOL KRWNeedsH12CloneTransport(void) {
+    return KRWNeedsCloneTransport() &&
+        ![KRWSysctlString("hw.machine") isEqualToString:@"iPhone14,5"];
 }
 
 static BOOL KRWNeedsLegacyMPSDialectVersion(void) {
@@ -568,7 +578,7 @@ static BOOL KRWDirectLoadClonedModel(
             return NO;
         }
 
-        _useH12CloneTransport = KRWNeedsH12CloneTransport();
+        _useH12CloneTransport = KRWNeedsCloneTransport();
         if (_useH12CloneTransport) {
             SEL modelWithConstants =
                 NSSelectorFromString(@"modelAtURL:key:mpsConstants:");
