@@ -34,6 +34,7 @@ static void DemoLog(NSString *line)
         dataUsingEncoding:NSUTF8StringEncoding];
     @try {
         [handle writeData:data];
+        [handle synchronizeFile];
     } @catch (__unused NSException *exception) {
     }
 }
