@@ -4346,6 +4346,16 @@ static void KSLideLogToContext(void *opaque, const char *message) {
                    output:(void *)output
                      size:(size_t)size
                     error:(NSError **)error {
+    // A15: the bulk pointer retarget races with the kernel and panics.
+    // The sealed read carrier is proven on this device, so use it.
+    if (_profile->hwxCPUSubtype == 5) {
+        [self emit:[NSString stringWithFormat:
+            @"KBULK A15 sealed-read fallback address=%@ size=0x%zx",
+            Hex64(address), size]];
+        [self flushTranscriptDurably];
+        return [self cleanReadAtAddress:address output:output
+                                   size:size error:error];
+    }
     if (!_bulkReadSessionActive) {
         return [self fail:@"bulk read requested without an open session"
                          code:85 error:error];
