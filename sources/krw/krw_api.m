@@ -333,9 +333,6 @@ int krw_kreadbuf(uint64_t address, void *output, size_t size) {
 
         NSError *error = nil;
         BOOL bulkRoute = gContext.isBulkReadSessionActive;
-        [gContext recordAPIEvent:[NSString stringWithFormat:
-            @"KRW_API kreadbuf ENTER address=%@ size=0x%zx bulk=%d",
-            Hex64(address), size, bulkRoute]];
         BOOL readOK = bulkRoute ?
             [gContext bulkReadAtAddress:address output:output
                                    size:size error:&error] :

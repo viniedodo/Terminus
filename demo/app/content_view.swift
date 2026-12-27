@@ -12,34 +12,32 @@ struct ContentView: View {
         case failed = 6
         case remote2 = 7       // remotecall'ing... (2/3)
         case remote3 = 8       // remotecall'ing... (3/3)
+        case krwReady = 9
     }
 
     @State private var phase: Phase = .idle
-    @State private var lastError: String = ""
 
     private var title: String {
         switch phase {
         case .idle: return "do it"
-        case .failed:
-            return lastError.isEmpty
-                ? "failed — reboot and try again"
-                : "failed: \(lastError)"
+        case .failed: return "failed — reboot and try again"
         case .kaslr: return "defeating kASLR..."
         case .exploit: return "running exploit..."
         case .find: return "finding SpringBoard..."
         case .remote: return "remotecalling... (1/3)"
         case .remote2: return "remotecalling... (2/3)"
         case .remote3: return "remotecalling... (3/3)"
+        case .krwReady: return "krw ready"
         case .done: return "done!"
         }
     }
 
     private var isEnabled: Bool {
-        phase == .idle || phase == .done || phase == .failed
+        phase == .idle || phase == .done || phase == .failed || phase == .krwReady
     }
 
     private var isBlue: Bool {
-        phase == .idle || phase == .done
+        phase == .idle || phase == .done || phase == .krwReady
     }
 
     var body: some View {
@@ -75,7 +73,6 @@ struct ContentView: View {
                 if let mapped = Phase(rawValue: Int(newPhase.rawValue)) {
                     phase = mapped
                     if mapped == .failed {
-                        lastError = DemoLastError() as String
                         UIApplication.shared.isIdleTimerDisabled = false
                     } else if mapped == .done {
                         // Drop to the Home Screen so the SpringBoard overlay

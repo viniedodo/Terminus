@@ -1,4 +1,3 @@
-
 //
 //  remotecall.m
 //  frankiesl0p
@@ -21,27 +20,6 @@
 #import <stdlib.h>
 #import <sys/sysctl.h>
 #import <sys/time.h>
-
-static void RCLog(NSString *line) {
-    NSLog(@"%@", line);
-    NSString *path = [NSHomeDirectory()
-        stringByAppendingPathComponent:@"Documents/Demo.log"];
-    NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
-    if (!h) {
-        [[NSFileManager defaultManager] createFileAtPath:path
-                                                contents:nil attributes:nil];
-        h = [NSFileHandle fileHandleForWritingAtPath:path];
-    }
-    if (h) {
-        [h seekToEndOfFile];
-        NSString *out = [line stringByAppendingString:@"\n"];
-        [h writeData:[out dataUsingEncoding:NSUTF8StringEncoding]];
-        [h synchronizeFile];
-        [h closeFile];
-    }
-}
-
-
 
 #ifndef MPO_PROVISIONAL_ID_PROT_OPTOUT
 #define MPO_PROVISIONAL_ID_PROT_OPTOUT 0x8000
@@ -870,10 +848,9 @@ static int rc_proc_comm_check(uint64_t proc, const char *name)
 
 static uint64_t rc_proc_by_name_once(const char *name)
 {
-    RCLog([NSString stringWithFormat:@"[rc] proc walk start name=%s", name]);
     uint64_t allproc = ksymbol(allproc);
     if (!allproc) {
-        RCLog(@"[rc] proc: allproc symbol missing");
+        NSLog(@"[rc] proc: allproc symbol missing");
         return 0;
     }
     static BOOL loggedAllproc;
@@ -883,9 +860,7 @@ static uint64_t rc_proc_by_name_once(const char *name)
         NSLog(@"[rc] allproc=%#llx slide=%#llx static_allproc=%#llx",
               allproc, slide, allproc - slide);
     }
-    RCLog([NSString stringWithFormat:@"[rc] allproc=%#llx reading", allproc]);
     uint64_t cur = kread_ptr(allproc);
-    RCLog([NSString stringWithFormat:@"[rc] first proc=%#llx", cur]);
     for (int i = 0; cur && i < 2048; i++) {
         int match = -1;
         // Single reads fail transiently (one failed model load used to end
@@ -2130,20 +2105,19 @@ static void rc_store_sb_proc(uint64_t proc, int32_t pid)
 int rc_run(void (^progress)(NSInteger stage))
 {
     int ok = 0;
-    RCLog(@"[rc] demo start");
+    NSLog(@"[rc] demo start");
     jbinfo_initialize_boot_constants();
     if (progress) progress(0);
 
     uint64_t proc = rc_cached_sb_proc();
     BOOL fromCache = proc != 0;
     if (proc) {
-        RCLog([NSString stringWithFormat:@"[rc] demo: SpringBoard proc from cache=%#llx", proc]);
         NSLog(@"[rc] demo: SpringBoard proc from cache=%#llx", proc);
     } else {
         proc = rc_proc_by_name("SpringBoard");
     }
     if (!proc) {
-        RCLog(@"[rc] demo: SpringBoard not found");
+        NSLog(@"[rc] demo: SpringBoard not found");
         return -1;
     }
     // A cached proc can outlive the SpringBoard it pointed at (respring in the
@@ -2174,11 +2148,11 @@ int rc_run(void (^progress)(NSInteger stage))
         fromCache = NO;
         proc = rc_proc_by_name("SpringBoard");
         if (!proc) {
-            RCLog(@"[rc] demo: SpringBoard not found after cache drop");
+            NSLog(@"[rc] demo: SpringBoard not found after cache drop");
             return -1;
         }
     }
-    if (n < 1 || !tro) { RCLog(@"[rc] demo: no thread/tro"); return -1; }
+    if (n < 1 || !tro) return -1;
 
     g_rcMsgSend = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT, "objc_msgSend");
     uint64_t mallocFn = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT, "malloc");
@@ -2191,7 +2165,6 @@ int rc_run(void (^progress)(NSInteger stage))
           difftimeFn, atofFn);
     if (!g_rcMsgSend || !mallocFn || !memsetFn || !setjmpFn || !difftimeFn ||
         !atofFn) {
-        RCLog(@"[rc] demo: symbol resolution failed");
         return -1;
     }
 
@@ -2211,7 +2184,7 @@ int rc_run(void (^progress)(NSInteger stage))
     uint64_t timingCls = rc_nsclass("CAMediaTimingFunction");
     if (!appCls || !winCls || !imgCls || !ivCls || !strCls || !numCls ||
         !animCls) {
-        RCLog(@"[rc] demo: class resolution failed");
+        NSLog(@"[rc] demo: class resolution failed");
         return -1;
     }
 
@@ -2220,7 +2193,7 @@ int rc_run(void (^progress)(NSInteger stage))
         [[NSBundle mainBundle] pathForResource:@"revealer_squircle"
                                         ofType:@"png"];
     if (!imgPath.length) {
-        RCLog(@"[rc] demo: revealer_squircle.png missing from the app bundle");
+        NSLog(@"[rc] demo: revealer_squircle.png missing from the app bundle");
         return -1;
     }
     char table[RC_TABLE_MAX] = {0};

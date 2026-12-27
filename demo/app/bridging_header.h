@@ -11,12 +11,10 @@ typedef NS_ENUM(NSInteger, DemoPhase) {
     DemoPhaseFailed = 6,
     DemoPhaseRemoteCall2 = 7,  // remotecall'ing... (2/3)
     DemoPhaseRemoteCall3 = 8,  // remotecall'ing... (3/3)
+    DemoPhaseKRWReady = 9,     // kernel I/O ready; no RemoteCall on this device
 };
 
 /// Runs KASLR + the kernel exploit (via the KRW engine) and then the RemoteCall
 /// overlay demo.  Executes on a background queue; the block is called on that
 /// queue and must hop to the main queue itself.
 void RemoteCallRun(void (^phase)(DemoPhase phase));
-
-/// Last diagnostic line written by DemoLog (empty if none).
-NSString *DemoLastError(void);

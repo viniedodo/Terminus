@@ -876,14 +876,6 @@ static BOOL RelayBytesEqual(NSData *left, NSData *right,
                        error:(NSError **)error;
 - (void)releaseObservedLoadResult:(nullable KRWModelLoadResult *)result
                             phase:(NSString *)phase;
-
-- (BOOL)a15AckReadAtAddress:(uint64_t)address
-                     output:(void *)output
-                       size:(size_t)size
-                      error:(NSError **)error;
-
-
-
 - (BOOL)bulkReadAtAddress:(uint64_t)address
                    output:(void *)output
                      size:(size_t)size
@@ -1207,7 +1199,10 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     uint32_t sourceSubtype = Read32(data, 8);
     if (Read32(data, 0) != 0xbeefface || Read32(data, 4) != 0x80 ||
         !_profile->hwxCPUSubtype ||
-        (sourceSubtype != 7 && sourceSubtype != _profile->hwxCPUSubtype)) {
+        // Subtype 3 (H12), 7 (H16) and 11 (H18) carriers are retargeted to
+        // the running ANE; any other source must already be native.
+        (sourceSubtype != 3 && sourceSubtype != 7 && sourceSubtype != 11 &&
+         sourceSubtype != _profile->hwxCPUSubtype)) {
         [self fail:[NSString stringWithFormat:@"template %@ header mismatch", name]
               code:10 error:error];
         return nil;
@@ -2490,18 +2485,7 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         _profile->zeroMapCount == 1 && !result.exceptionRaised &&
         result.loaded && result.programHandle != 0 &&
         result.numInputs == 8 && result.numOutputs == 1 && !result.loadError;
-    // A15 (subtype 5) also completes the zero carrier without the legacy
-    // post-store reject. Accept a clean load; the exact input/output shape
-    // is logged so it can be pinned after on-device confirmation.
-    BOOL s5Completed = _profile->hwxCPUSubtype == 5 &&
-        _profile->zeroMapCount == 1 && !result.exceptionRaised &&
-        result.loaded && result.programHandle != 0 && !result.loadError;
-    if (s5Completed) {
-        [self emit:[NSString stringWithFormat:
-            @"zero64 s5 completed inputs=%u outputs=%u handle=%llu",
-            result.numInputs, result.numOutputs, result.programHandle]];
-    }
-    if (!h12Completed && !s5Completed &&
+    if (!h12Completed &&
         ![self expectedFailResult:result op:@"zero64" error:error]) return NO;
     if (loadResult) *loadResult = result;
     [self emit:[NSString stringWithFormat:
@@ -2594,15 +2578,7 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     BOOL h18Completed = _profile->zeroMapCount == 2 &&
         !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
         result.numInputs == 7 && result.numOutputs == 1;
-    BOOL s5MaxCompleted = _profile->hwxCPUSubtype == 5 &&
-        !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
-        !result.loadError;
-    if (s5MaxCompleted && !_suppressLogging) {
-        [self emit:[NSString stringWithFormat:
-            @"write64_max s5 completed inputs=%u outputs=%u handle=%llu",
-            result.numInputs, result.numOutputs, result.programHandle]];
-    }
-    if (!h18Completed && !s5MaxCompleted &&
+    if (!h18Completed &&
         ![self expectedFailResult:result op:@"write64_max" error:error]) return NO;
     if (loadResult) *loadResult = result;
     if (!_suppressLogging) {
@@ -3140,21 +3116,6 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         [self emit:@"EXACT_WRITE CONTROL_SETTLE h18_pre_carrier_ms=1200"];
     }
 
-    // A15 (subtype 5) ANE panics when loading the shared exact-write
-    // template. The zero+max composition is proven on this device, so use
-    // it instead of the panicking carrier.
-    if (_profile->hwxCPUSubtype == 5) {
-        const BOOL transientTargetZero = value != UINT64_MAX;
-        BOOL issued = transientTargetZero ?
-            [self bootstrapWrite64AtAddress:address value:value error:error] :
-            [self write64MaxAtAddress:address value:value error:error];
-        if (!issued) return NO;
-        [self emit:[NSString stringWithFormat:
-            @"write64_exact PASS target=%@ value=%@ route=a15_zero_max total_ms=%llu",
-            Hex64(address), Hex64(value),
-            ElapsedMilliseconds(exactStart)]];
-        return YES;
-    }
     if (_exactWriteTemplate.length != 81920 ||
         Read64(_exactWriteTemplate, 0xd8) != 0x33c0 ||
         Read32(_exactWriteTemplate, 0xec) != 406 ||
@@ -3189,11 +3150,13 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     // H18 reloads it from main-sp+0xd8.  Each output plane advances four
     // bytes, so the persistent caller-stack overwrite moves back two planes
     // on H18.  The callee-saved x22/x19 lanes remain 97/98 and 103/104.
+    // Builds that pair the H18 zero carrier with main-sp+0xe0 (iPhone14,5 /
+    // 24B156) record plane 165 explicitly in the profile.
     const BOOL h18ExactLayout = _profile->zeroMapCount == 2;
     const uint32_t callerProcedureLowPlane =
-        _profile->exactCallerProcedureLowPlane ?
-            _profile->exactCallerProcedureLowPlane :
-            (h18ExactLayout ? 163 : 165);
+        _profile->exactCallerProcedureLowPlane
+            ? _profile->exactCallerProcedureLowPlane
+            : (h18ExactLayout ? 163 : 165);
     const uint32_t callerProcedureHighPlane =
         callerProcedureLowPlane + 1;
     BOOL patched =
@@ -4191,7 +4154,6 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         @"KBULK BEGIN control=%@ data=%@ flavor=%u count=%u window=0x%lx ack=1",
         Hex64(control), Hex64(originalData), _profile->bulkReadFlavor,
         _profile->bulkReadCount, (unsigned long)windowSize]];
-    [self flushTranscriptDurably];
     [_transport beginBufferedJournal];
     _bulkReadBufferedLogging = YES;
     return YES;
@@ -4294,34 +4256,6 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         issued = [self write64MaxAtAddress:_bulkReadControl + 0x18
                                      value:value loadResult:&maxResult
                                      error:error];
-    } else if (_profile->hwxCPUSubtype == 5) {
-        // A15: freeze, zero, delay, max. The delay lets the frozen cache
-        // settle so the kernel does not observe the transient NULL.
-        route = @"a15-frozen-delayed-zero-max";
-        NSError *freezeError = nil;
-        BOOL frozen = [self write64MaxAtAddress:_bulkReadControl
-                                          value:UINT64_MAX
-                                          error:&freezeError] &&
-            [self write64MaxAtAddress:_bulkReadControl + 8 value:0x100
-                                error:&freezeError];
-        if (!frozen) {
-            return [self fail:[NSString stringWithFormat:
-                @"bulk pointer freeze failed: %@",
-                freezeError.localizedDescription ?: @"unknown"]
-                             code:85 error:error];
-        }
-        [self emit:@"KBULK POINTER freeze held for A15 retarget"];
-        [self flushTranscriptDurably];
-        usleep(50000);
-        issued = [self zero64AtAddress:_bulkReadControl + 0x18
-                            loadResult:&zeroResult error:error];
-        if (issued) {
-            usleep(20000);
-            issued = [self write64MaxAtAddress:_bulkReadControl + 0x18
-                                         value:value
-                                    loadResult:&maxResult
-                                         error:error];
-        }
     } else if (UsesComposedExactWrite(_profile)) {
         route = ComposedExactWriteRoute(_profile);
         // The acknowledgement cache treats the pointer field as data, so it
@@ -4358,82 +4292,10 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     return YES;
 }
 
-- (BOOL)a15AckReadAtAddress:(uint64_t)address
-                     output:(void *)output
-                       size:(size_t)size
-                      error:(NSError **)error {
-    if (size == 0) return YES;
-    if (!output || !IsCanonicalKernelAddress(address)) {
-        return [self fail:@"a15 ack-read invalid range" code:85 error:error];
-    }
-    const size_t windowSize =
-        (size_t)_profile->bulkReadAckCount * sizeof(uint32_t);
-    uint8_t *destination = output;
-    uint64_t cursor = address;
-    size_t remaining = size;
-    while (remaining != 0) {
-        uint64_t windowStart = cursor & ~((uint64_t)windowSize - 1);
-        size_t sourceOffset = (size_t)(cursor - windowStart);
-        size_t amount = MIN(remaining, windowSize - sourceOffset);
-        NSError *ptrError = nil;
-        KRWModelLoadResult *zeroResult = nil;
-        KRWModelLoadResult *maxResult = nil;
-        BOOL set = [self bootstrapWrite64AtAddress:_bulkReadAckControl + 0x18
-                                             value:windowStart
-                                    zeroLoadResult:&zeroResult
-                                     maxLoadResult:&maxResult
-                                             error:&ptrError];
-        if (!set) {
-            return [self fail:[NSString stringWithFormat:
-                @"a15 ack pointer set failed: %@",
-                ptrError.localizedDescription ?: @"unknown"]
-                             code:85 error:error];
-        }
-        usleep(10000);
-        uint32_t words[HOST_VM_INFO64_COUNT] = {0};
-        mach_msg_type_number_t hostCount = 0;
-        kern_return_t hostReturn = HostStatisticsFill(
-            _profile->bulkReadAckFlavor, _profile->bulkReadAckCount, 1,
-            words, &hostCount);
-        [self releaseObservedLoadResult:zeroResult phase:@"a15-ack-zero"];
-        [self releaseObservedLoadResult:maxResult phase:@"a15-ack-max"];
-        if (hostReturn != KERN_SUCCESS ||
-            hostCount != _profile->bulkReadAckCount) {
-            return [self fail:[NSString stringWithFormat:
-                @"a15 ack copyout failed kr=0x%x count=%u",
-                hostReturn, hostCount] code:85 error:error];
-        }
-        memcpy(destination, (const uint8_t *)words + sourceOffset, amount);
-        [self emit:[NSString stringWithFormat:
-            @"KBULK A15 ACK_WINDOW source=%@ offset=0x%lx size=0x%lx",
-            Hex64(windowStart), (unsigned long)sourceOffset,
-            (unsigned long)amount]];
-        destination += amount;
-        cursor += amount;
-        remaining -= amount;
-    }
-    return YES;
-}
-
 - (BOOL)bulkReadAtAddress:(uint64_t)address
                    output:(void *)output
                      size:(size_t)size
                     error:(NSError **)error {
-    [self emit:[NSString stringWithFormat:
-        @"KBULK READ_ENTER address=%@ size=0x%zx subtype=%u ackReady=%d",
-        Hex64(address), size, _profile->hwxCPUSubtype, _bulkReadAckReady]];
-    [self flushTranscriptDurably];
-    // A15: sealed read is incompatible and primary-cache retarget panics.
-    // The acknowledgement cache pointer update is proven safe, so read
-    // through it.
-    if (_profile->hwxCPUSubtype == 5 && _bulkReadAckReady) {
-        [self emit:[NSString stringWithFormat:
-            @"KBULK A15 ack-read address=%@ size=0x%zx",
-            Hex64(address), size]];
-        [self flushTranscriptDurably];
-        return [self a15AckReadAtAddress:address output:output
-                                    size:size error:error];
-    }
     if (!_bulkReadSessionActive) {
         return [self fail:@"bulk read requested without an open session"
                          code:85 error:error];

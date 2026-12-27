@@ -7,16 +7,8 @@
 #import "rc_compat.h"
 #import "remotecall.h"
 
-static NSString *gLastError = nil;
-
-NSString *DemoLastError(void)
-{
-    return gLastError ?: @"";
-}
-
 static void DemoLog(NSString *line)
 {
-    gLastError = [line copy];
     NSLog(@"[Demo] %@", line);
     static NSFileHandle *handle;
     static dispatch_once_t once;
@@ -34,7 +26,6 @@ static void DemoLog(NSString *line)
         dataUsingEncoding:NSUTF8StringEncoding];
     @try {
         [handle writeData:data];
-        [handle synchronizeFile];
     } @catch (__unused NSException *exception) {
     }
 }
@@ -148,6 +139,13 @@ void RemoteCallRun(void (^phase)(DemoPhase))
         KRWInfo info = krw_info();
         DemoLog([NSString stringWithFormat:@"krw ready slide=%#llx base=%#llx",
             info.kernelSlide, info.kernelBase]);
+
+        if (target == RCDemoTargetKRWOnly24B156) {
+            DemoLog(@"KRW ready. RemoteCall in this demo is the iPhone12,8 "
+                    "24B156 path and was not run.");
+            report(DemoPhaseKRWReady);
+            return;
+        }
 
         BOOL x1RemoteCall = target == RCDemoTargetDuo24A94425 ||
             target == RCDemoTargetX1Phone24A446;

@@ -3,11 +3,12 @@ name: Build Demo IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, clean-iphone14-5-24b156]
     paths:
       - 'demo/**'
       - 'sources/**'
       - 'resources/**'
+      - 'tools/**'
       - '.github/workflows/build-ipa.yml'
 
 jobs:

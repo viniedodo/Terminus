@@ -34,12 +34,14 @@ def main() -> None:
         ("iPhone12,3", "24B156"),
         ("iPhone12,8", "24B156"),
         ("iPhone12,8", "24A446"),
+        ("iPhone14,5", "24B156"),
         ("iPhone19,2", "24A446"),
         ("iPhone19,4", "24A94425"),
         ("iPhone19,4", "24C65"),
     ):
         assert f'"{machine}"' in profiles
         assert f'"{build}"' in profiles
+    assert '"iphone14,5-24B156"' in profiles
 
     public = read(KRW / "krw.h")
     private = read(KRW / "krw_internal.h")
@@ -75,6 +77,8 @@ def main() -> None:
     assert "return UsesH12NativeReadCarrier(_profile);" in engine
     assert '#import "kaslr_slide.h"' in engine
     assert "kslide_resolve(" in engine
+    assert "sourceSubtype != 11" in engine
+    assert "exactCallerProcedureLowPlane" in engine
     assert "https://x.com/ecc521" in readme
     assert "ecdsa521" not in readme
     assert "https://github.com/alfiecg24/libgrabkernel2" in readme
