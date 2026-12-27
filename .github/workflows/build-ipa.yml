@@ -1,0 +1,82 @@
+name: Build Demo IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, clean-iphone14-5-24b156]
+    paths:
+      - 'demo/**'
+      - 'sources/**'
+      - 'resources/**'
+      - '.github/workflows/build-ipa.yml'
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode.app
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: List schemes
+        run: xcodebuild -project demo/Demo.xcodeproj -list
+
+      - name: Archive (unsigned, for sideloading)
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild \
+            -project demo/Demo.xcodeproj \
+            -scheme Demo \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$PWD/build/Demo.xcarchive" \
+            archive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            ARCHS=arm64e \
+            ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=16.0 \
+            | tee build/xcodebuild.log
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          APP=$(find build/Demo.xcarchive -name "Demo.app" -type d | head -1)
+          if [ -z "$APP" ]; then
+            echo "Demo.app not found in archive"
+            find build -name "*.app" || true
+            exit 1
+          fi
+          echo "Found app: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          chmod +x Payload/Demo.app/Demo || true
+          zip -r -y Demo.ipa Payload
+          rm -rf Payload
+          ls -lh Demo.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Demo-ipa-${{ github.sha }}
+          path: Demo.ipa
+          retention-days: 14
+
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ github.sha }}
+          path: build/xcodebuild.log
+          retention-days: 7
