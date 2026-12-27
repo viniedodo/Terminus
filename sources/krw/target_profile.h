@@ -57,6 +57,10 @@ typedef struct {
     size_t zeroTemplateSize;
     const char *zeroTemplateSHA256;
     uint32_t zeroMapCount;
+    // When non-zero, overrides the legacy 163 derivation for the H18 zero
+    // carrier. Some builds pair the H18 zero carrier with the 165 slot
+    // (main-sp+0xe0) and record it here explicitly.
+    uint32_t exactCallerProcedureLowPlane;
 } KRWTargetProfile;
 
 FOUNDATION_EXPORT const KRWTargetProfile *_Nullable
