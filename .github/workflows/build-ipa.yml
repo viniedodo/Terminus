@@ -8,6 +8,7 @@ on:
       - 'demo/**'
       - 'sources/**'
       - 'resources/**'
+      - 'tools/**'
       - '.github/workflows/build-ipa.yml'
 
 jobs:
