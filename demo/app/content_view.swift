@@ -15,11 +15,15 @@ struct ContentView: View {
     }
 
     @State private var phase: Phase = .idle
+    @State private var lastError: String = ""
 
     private var title: String {
         switch phase {
         case .idle: return "do it"
-        case .failed: return "failed — reboot and try again"
+        case .failed:
+            return lastError.isEmpty
+                ? "failed — reboot and try again"
+                : "failed: \(lastError)"
         case .kaslr: return "defeating kASLR..."
         case .exploit: return "running exploit..."
         case .find: return "finding SpringBoard..."
@@ -71,6 +75,7 @@ struct ContentView: View {
                 if let mapped = Phase(rawValue: Int(newPhase.rawValue)) {
                     phase = mapped
                     if mapped == .failed {
+                        lastError = DemoLastError() as String
                         UIApplication.shared.isIdleTimerDisabled = false
                     } else if mapped == .done {
                         // Drop to the Home Screen so the SpringBoard overlay

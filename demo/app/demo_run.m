@@ -7,8 +7,16 @@
 #import "rc_compat.h"
 #import "remotecall.h"
 
+static NSString *gLastError = nil;
+
+NSString *DemoLastError(void)
+{
+    return gLastError ?: @"";
+}
+
 static void DemoLog(NSString *line)
 {
+    gLastError = [line copy];
     NSLog(@"[Demo] %@", line);
     static NSFileHandle *handle;
     static dispatch_once_t once;
