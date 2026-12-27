@@ -4416,6 +4416,10 @@ static void KSLideLogToContext(void *opaque, const char *message) {
                    output:(void *)output
                      size:(size_t)size
                     error:(NSError **)error {
+    [self emit:[NSString stringWithFormat:
+        @"KBULK READ_ENTER address=%@ size=0x%zx subtype=%u ackReady=%d",
+        Hex64(address), size, _profile->hwxCPUSubtype, _bulkReadAckReady]];
+    [self flushTranscriptDurably];
     // A15: sealed read is incompatible and primary-cache retarget panics.
     // The acknowledgement cache pointer update is proven safe, so read
     // through it.
