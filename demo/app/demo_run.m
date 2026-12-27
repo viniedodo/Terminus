@@ -140,6 +140,13 @@ void RemoteCallRun(void (^phase)(DemoPhase))
         DemoLog([NSString stringWithFormat:@"krw ready slide=%#llx base=%#llx",
             info.kernelSlide, info.kernelBase]);
 
+        if (target == RCDemoTargetKRWOnly24B156) {
+            DemoLog(@"KRW ready. RemoteCall in this demo is the iPhone12,8 "
+                    "24B156 path and was not run.");
+            report(DemoPhaseKRWReady);
+            return;
+        }
+
         BOOL x1RemoteCall = target == RCDemoTargetDuo24A94425 ||
             target == RCDemoTargetX1Phone24A446;
         BOOL passed = x1RemoteCall ? RunDuo(report) :

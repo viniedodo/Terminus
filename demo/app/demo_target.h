@@ -7,6 +7,8 @@ typedef NS_ENUM(NSUInteger, RCDemoTarget) {
     RCDemoTargetLegacy24B156,
     RCDemoTargetDuo24A94425,
     RCDemoTargetX1Phone24A446,
+    // KRW profile only. RemoteCall in this demo is still the iPhone12,8 path.
+    RCDemoTargetKRWOnly24B156,
 };
 
 FOUNDATION_EXPORT RCDemoTarget RCDemoCurrentTarget(
