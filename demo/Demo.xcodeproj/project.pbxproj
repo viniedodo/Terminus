@@ -25,6 +25,7 @@
 		A1000000000000000000001E /* read_h12_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A2000000000000000000002F /* read_h12_template.hwx */; };
 		A10000000000000000000060 /* read_s5_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000060 /* read_s5_template.hwx */; };
 		A10000000000000000000061 /* zero_s5_template.hwx in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000061 /* zero_s5_template.hwx */; };
+		A10000000000000000000062 /* kernelcache.iphone14,5-24B156 in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000062 /* kernelcache.iphone14,5-24B156 */; };
 		A10000000000000000000020 /* hwx_layout.m in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000032 /* hwx_layout.m */; };
 		A10000000000000000000021 /* rc_compat.m in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000034 /* rc_compat.m */; };
 		A10000000000000000000022 /* remotecall.m in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000036 /* remotecall.m */; };
@@ -72,6 +73,7 @@
 		A2000000000000000000002F /* read_h12_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; path = read_h12_template.hwx; sourceTree = "<group>"; };
 		A20000000000000000000060 /* read_s5_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; path = read_s5_template.hwx; sourceTree = "<group>"; };
 		A20000000000000000000061 /* zero_s5_template.hwx */ = {isa = PBXFileReference; lastKnownFileType = file; path = zero_s5_template.hwx; sourceTree = "<group>"; };
+		A20000000000000000000062 /* kernelcache.iphone14,5-24B156 */ = {isa = PBXFileReference; lastKnownFileType = file; path = kernelcache.iphone14,5-24B156; sourceTree = "<group>"; };
 		A20000000000000000000031 /* hwx_layout.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = hwx_layout.h; sourceTree = "<group>"; };
 		A20000000000000000000032 /* hwx_layout.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = hwx_layout.m; sourceTree = "<group>"; };
 		A20000000000000000000033 /* rc_compat.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = rc_compat.h; sourceTree = "<group>"; };
@@ -216,6 +218,7 @@
 				A20000000000000000000015 /* zero_h18_template.hwx */,
 				A20000000000000000000060 /* read_s5_template.hwx */,
 				A20000000000000000000061 /* zero_s5_template.hwx */,
+				A20000000000000000000062 /* kernelcache.iphone14,5-24B156 */,
 			);
 			path = ../resources;
 			sourceTree = "<group>";
@@ -318,6 +321,7 @@
 				A1000000000000000000000D /* zero_h18_template.hwx in Resources */,
 				A10000000000000000000060 /* read_s5_template.hwx in Resources */,
 				A10000000000000000000061 /* zero_s5_template.hwx in Resources */,
+				A10000000000000000000062 /* kernelcache.iphone14,5-24B156 in Resources */,
 				A10000000000000000000025 /* Assets.xcassets in Resources */,
 				A10000000000000000000026 /* revealer_squircle.png in Resources */,
 			);
