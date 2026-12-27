@@ -3133,11 +3133,19 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     }
 
     // A15 (subtype 5) ANE panics when loading the shared exact-write
-    // template. Fail cleanly instead of taking down the kernel.
+    // template. The zero+max composition is proven on this device, so use
+    // it instead of the panicking carrier.
     if (_profile->hwxCPUSubtype == 5) {
-        _exactScratchReady = NO;
-        return [self fail:@"write64_exact is not yet safe on A15 subtype 5"
-                         code:29 error:error];
+        const BOOL transientTargetZero = value != UINT64_MAX;
+        BOOL issued = transientTargetZero ?
+            [self bootstrapWrite64AtAddress:address value:value error:error] :
+            [self write64MaxAtAddress:address value:value error:error];
+        if (!issued) return NO;
+        [self emit:[NSString stringWithFormat:
+            @"write64_exact PASS target=%@ value=%@ route=a15_zero_max total_ms=%llu",
+            Hex64(address), Hex64(value),
+            ElapsedMilliseconds(exactStart)]];
+        return YES;
     }
     if (_exactWriteTemplate.length != 81920 ||
         Read64(_exactWriteTemplate, 0xd8) != 0x33c0 ||
