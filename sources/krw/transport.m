@@ -60,6 +60,8 @@ static NSString *const KRWCloneMLIRBase64 =
 
 static BOOL KRWNeedsLegacyMPSDialectVersion(void);
 
+static NSString *KRWSysctlString(const char *name);
+
 static NSData *KRWH12CloneMLIR(void) {
     static NSData *mlir;
     static dispatch_once_t onceToken;
