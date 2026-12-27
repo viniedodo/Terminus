@@ -1,3 +1,23 @@
+
+static void RCLog(NSString *line) {
+    NSLog(@"%@", line);
+    NSString *path = [NSHomeDirectory()
+        stringByAppendingPathComponent:@"Documents/Demo.log"];
+    NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:path];
+    if (!h) {
+        [[NSFileManager defaultManager] createFileAtPath:path
+                                                contents:nil attributes:nil];
+        h = [NSFileHandle fileHandleForWritingAtPath:path];
+    }
+    if (h) {
+        [h seekToEndOfFile];
+        NSString *out = [line stringByAppendingString:@"\n"];
+        [h writeData:[out dataUsingEncoding:NSUTF8StringEncoding]];
+        [h synchronizeFile];
+        [h closeFile];
+    }
+}
+
 //
 //  remotecall.m
 //  frankiesl0p
@@ -2105,19 +2125,20 @@ static void rc_store_sb_proc(uint64_t proc, int32_t pid)
 int rc_run(void (^progress)(NSInteger stage))
 {
     int ok = 0;
-    NSLog(@"[rc] demo start");
+    RCLog(@"[rc] demo start");
     jbinfo_initialize_boot_constants();
     if (progress) progress(0);
 
     uint64_t proc = rc_cached_sb_proc();
     BOOL fromCache = proc != 0;
     if (proc) {
+        RCLog([NSString stringWithFormat:@"[rc] demo: SpringBoard proc from cache=%#llx", proc]);
         NSLog(@"[rc] demo: SpringBoard proc from cache=%#llx", proc);
     } else {
         proc = rc_proc_by_name("SpringBoard");
     }
     if (!proc) {
-        NSLog(@"[rc] demo: SpringBoard not found");
+        RCLog(@"[rc] demo: SpringBoard not found");
         return -1;
     }
     // A cached proc can outlive the SpringBoard it pointed at (respring in the
@@ -2148,11 +2169,11 @@ int rc_run(void (^progress)(NSInteger stage))
         fromCache = NO;
         proc = rc_proc_by_name("SpringBoard");
         if (!proc) {
-            NSLog(@"[rc] demo: SpringBoard not found after cache drop");
+            RCLog(@"[rc] demo: SpringBoard not found after cache drop");
             return -1;
         }
     }
-    if (n < 1 || !tro) return -1;
+    if (n < 1 || !tro) { RCLog(@"[rc] demo: no thread/tro"); return -1; }
 
     g_rcMsgSend = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT, "objc_msgSend");
     uint64_t mallocFn = (uint64_t)(uintptr_t)dlsym(RTLD_DEFAULT, "malloc");
@@ -2165,6 +2186,7 @@ int rc_run(void (^progress)(NSInteger stage))
           difftimeFn, atofFn);
     if (!g_rcMsgSend || !mallocFn || !memsetFn || !setjmpFn || !difftimeFn ||
         !atofFn) {
+        RCLog(@"[rc] demo: symbol resolution failed");
         return -1;
     }
 
@@ -2184,7 +2206,7 @@ int rc_run(void (^progress)(NSInteger stage))
     uint64_t timingCls = rc_nsclass("CAMediaTimingFunction");
     if (!appCls || !winCls || !imgCls || !ivCls || !strCls || !numCls ||
         !animCls) {
-        NSLog(@"[rc] demo: class resolution failed");
+        RCLog(@"[rc] demo: class resolution failed");
         return -1;
     }
 
@@ -2193,7 +2215,7 @@ int rc_run(void (^progress)(NSInteger stage))
         [[NSBundle mainBundle] pathForResource:@"revealer_squircle"
                                         ofType:@"png"];
     if (!imgPath.length) {
-        NSLog(@"[rc] demo: revealer_squircle.png missing from the app bundle");
+        RCLog(@"[rc] demo: revealer_squircle.png missing from the app bundle");
         return -1;
     }
     char table[RC_TABLE_MAX] = {0};
