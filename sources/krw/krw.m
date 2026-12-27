@@ -2482,7 +2482,18 @@ static void KSLideLogToContext(void *opaque, const char *message) {
         _profile->zeroMapCount == 1 && !result.exceptionRaised &&
         result.loaded && result.programHandle != 0 &&
         result.numInputs == 8 && result.numOutputs == 1 && !result.loadError;
-    if (!h12Completed &&
+    // A15 (subtype 5) also completes the zero carrier without the legacy
+    // post-store reject. Accept a clean load; the exact input/output shape
+    // is logged so it can be pinned after on-device confirmation.
+    BOOL s5Completed = _profile->hwxCPUSubtype == 5 &&
+        _profile->zeroMapCount == 1 && !result.exceptionRaised &&
+        result.loaded && result.programHandle != 0 && !result.loadError;
+    if (s5Completed) {
+        [self emit:[NSString stringWithFormat:
+            @"zero64 s5 completed inputs=%u outputs=%u handle=%llu",
+            result.numInputs, result.numOutputs, result.programHandle]];
+    }
+    if (!h12Completed && !s5Completed &&
         ![self expectedFailResult:result op:@"zero64" error:error]) return NO;
     if (loadResult) *loadResult = result;
     [self emit:[NSString stringWithFormat:
@@ -2575,7 +2586,15 @@ static void KSLideLogToContext(void *opaque, const char *message) {
     BOOL h18Completed = _profile->zeroMapCount == 2 &&
         !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
         result.numInputs == 7 && result.numOutputs == 1;
-    if (!h18Completed &&
+    BOOL s5MaxCompleted = _profile->hwxCPUSubtype == 5 &&
+        !result.exceptionRaised && result.loaded && result.programHandle != 0 &&
+        !result.loadError;
+    if (s5MaxCompleted && !_suppressLogging) {
+        [self emit:[NSString stringWithFormat:
+            @"write64_max s5 completed inputs=%u outputs=%u handle=%llu",
+            result.numInputs, result.numOutputs, result.programHandle]];
+    }
+    if (!h18Completed && !s5MaxCompleted &&
         ![self expectedFailResult:result op:@"write64_max" error:error]) return NO;
     if (loadResult) *loadResult = result;
     if (!_suppressLogging) {
