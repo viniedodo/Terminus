@@ -870,9 +870,10 @@ static int rc_proc_comm_check(uint64_t proc, const char *name)
 
 static uint64_t rc_proc_by_name_once(const char *name)
 {
+    RCLog([NSString stringWithFormat:@"[rc] proc walk start name=%s", name]);
     uint64_t allproc = ksymbol(allproc);
     if (!allproc) {
-        NSLog(@"[rc] proc: allproc symbol missing");
+        RCLog(@"[rc] proc: allproc symbol missing");
         return 0;
     }
     static BOOL loggedAllproc;
@@ -882,7 +883,9 @@ static uint64_t rc_proc_by_name_once(const char *name)
         NSLog(@"[rc] allproc=%#llx slide=%#llx static_allproc=%#llx",
               allproc, slide, allproc - slide);
     }
+    RCLog([NSString stringWithFormat:@"[rc] allproc=%#llx reading", allproc]);
     uint64_t cur = kread_ptr(allproc);
+    RCLog([NSString stringWithFormat:@"[rc] first proc=%#llx", cur]);
     for (int i = 0; cur && i < 2048; i++) {
         int match = -1;
         // Single reads fail transiently (one failed model load used to end
